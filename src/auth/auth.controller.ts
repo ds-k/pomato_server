@@ -1,16 +1,6 @@
-import {
-  Controller,
-  Get,
-  Post,
-  UseGuards,
-  Req,
-  Headers,
-  UnauthorizedException,
-  Body,
-} from '@nestjs/common';
+import { Controller, Get, Post, UseGuards, Req, Body } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthGuard } from '@nestjs/passport';
-import { auth, OAuth2Client } from 'google-auth-library';
 
 @Controller('auth')
 export class AuthController {
@@ -36,6 +26,11 @@ export class AuthController {
   @Post('refresh')
   async refresh(@Body() body: { refreshToken: string }) {
     return this.authService.refresh(body);
+  }
+
+  @Post('dev-login')
+  async devLogin(@Body() body: { email: string; nickname?: string }) {
+    return this.authService.devLogin(body);
   }
 
   @Post('logout')

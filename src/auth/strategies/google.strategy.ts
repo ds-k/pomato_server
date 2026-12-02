@@ -6,7 +6,8 @@ import { Injectable } from '@nestjs/common';
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   constructor() {
     super({
-      clientID: process.env.GOOGLE_CLIENT_ID || '',
+      // 웹 OAuth 플로우용. 키가 없으면 placeholder로 부팅만 가능하게 둔다.
+      clientID: process.env.GOOGLE_CLIENT_ID || 'not-configured',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
       callbackURL: 'http://localhost:3000/auth/google/callback',
       scope: ['email', 'profile'],
@@ -19,8 +20,6 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     profile: any,
     done: VerifyCallback,
   ): Promise<any> {
-    console.log('Google Profile:', JSON.stringify(profile, null, 2));
-
     const { name, emails, photos } = profile;
     const user = {
       email: emails[0].value,

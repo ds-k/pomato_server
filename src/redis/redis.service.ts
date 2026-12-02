@@ -8,7 +8,7 @@ export class RedisService implements OnModuleDestroy {
 
   constructor(private configService: ConfigService) {
     this.client = createClient({
-      url: `redis://${configService.get('REDIS_HOST')}:${configService.get('REDIS_PORT')}`,
+      url: `redis://${configService.get('REDIS_HOST') ?? 'localhost'}:${configService.get('REDIS_PORT') ?? 6379}`,
     });
 
     this.client.connect().catch(console.error);

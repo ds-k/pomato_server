@@ -1,9 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,17 +7,146 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ─── 유저 ───────────────────────────────────────────────
 model User {
-  id           String   @id @default(uuid()) // "sub값"
+  id           String   @id @default(uuid())
   email        String   @unique
-  nickname     String   
-  role         String?   
+  nickname     String
+  role         String? // 'client' | 'freelancer' (주 사용 목적, 기능 제한 없음)
   bio          String?
+  skills       String[] @default([])
   joinedAt     DateTime @default(now())
   profileImage String?
-  provider     String   // 'google', 'apple'
-  providerId   String?  @unique // 'google_sub', 'apple_sub'
+  provider     String // 'google' | 'apple' | 'dev'
+  providerId   String?  @unique
   lastLogin    DateTime @default(now())
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  projects         Project[]     @relation("ProjectClient")
+  assignedProjects Project[]     @relation("ProjectFreelancer")
+  proposals        Proposal[]
+  likes            ProjectLike[]
+  clientRooms      ChatRoom[]    @relation("RoomClient")
+  freelancerRooms  ChatRoom[]    @relation("RoomFreelancer")
+  messages         Message[]
+  reviewsWritten   Review[]      @relation("ReviewAuthor")
+  reviewsReceived  Review[]      @relation("ReviewTarget")
+}
+
+// ─── 의뢰(프로젝트) ─────────────────────────────────────
+enum ProjectStatus {
+  OPEN // 모집중
+  IN_PROGRESS // 진행중
+  COMPLETED // 완료
+  CANCELLED // 취소
+}
+
+model Project {
+  id           String        @id @default(uuid())
+  title        String
+  description  String
+  category     String // DESIGN | DEVELOPMENT | VIDEO | MARKETING | WRITING | TRANSLATION | ETC
+  budget       Int // 원 단위
+  negotiable   Boolean       @default(false)
+  deadline     DateTime?
+  status       ProjectStatus @default(OPEN)
+  viewCount    Int           @default(0)
+  clientId     String
+  client       User          @relation("ProjectClient", fields: [clientId], references: [id], onDelete: Cascade)
+  freelancerId String?
+  freelancer   User?         @relation("ProjectFreelancer", fields: [freelancerId], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  proposals Proposal[]
+  likes     ProjectLike[]
+  chatRooms ChatRoom[]
+  reviews   Review[]
+
+  @@index([status, createdAt])
+  @@index([category, createdAt])
+}
+
+model ProjectLike {
+  userId    String
+  projectId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, projectId])
+}
+
+// ─── 지원(제안서) ───────────────────────────────────────
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+model Proposal {
+  id           String         @id @default(uuid())
+  projectId    String
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  freelancerId String
+  freelancer   User           @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  price        Int
+  durationDays Int
+  message      String
+  status       ProposalStatus @default(PENDING)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([projectId, freelancerId])
+}
+
+// ─── 채팅 ───────────────────────────────────────────────
+model ChatRoom {
+  id               String    @id @default(uuid())
+  projectId        String
+  project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  clientId         String
+  client           User      @relation("RoomClient", fields: [clientId], references: [id], onDelete: Cascade)
+  freelancerId     String
+  freelancer       User      @relation("RoomFreelancer", fields: [freelancerId], references: [id], onDelete: Cascade)
+  clientReadAt     DateTime  @default(now())
+  freelancerReadAt DateTime  @default(now())
+  lastMessageAt    DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  messages         Message[]
+
+  @@unique([projectId, freelancerId])
+  @@index([clientId, lastMessageAt])
+  @@index([freelancerId, lastMessageAt])
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  roomId    String
+  room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  senderId  String? // null = 시스템 메시지
+  sender    User?    @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([roomId, createdAt])
+}
+
+// ─── 후기 ───────────────────────────────────────────────
+model Review {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  targetId  String
+  target    User     @relation("ReviewTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  rating    Int // 1~5
+  content   String
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, authorId])
+  @@index([targetId, createdAt])
 }

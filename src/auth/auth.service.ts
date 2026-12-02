@@ -1,4 +1,9 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { OAuth2Client } from 'google-auth-library';
@@ -262,8 +267,22 @@ export class AuthService {
 
   async refresh(body: { refreshToken: string }) {
     const { refreshToken } = body;
+    if (!refreshToken) {
+      throw new UnauthorizedException('No refresh token');
+    }
 
-    const decoded = this.jwtService.verify(refreshToken);
+    let decoded: any;
+    try {
+      decoded = this.jwtService.verify(refreshToken);
+    } catch {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    if (decoded.type !== 'refresh') {
+      throw new UnauthorizedException('Not a refresh token');
+    }
+    if (await this.redisService.isBlacklisted(refreshToken)) {
+      throw new UnauthorizedException('Refresh token revoked');
+    }
 
     const user = await this.prisma.user.findUnique({
       where: { id: decoded.sub },
@@ -273,12 +292,43 @@ export class AuthService {
       throw new UnauthorizedException('User not found');
     }
 
+    // Refresh Token Rotation: 사용한 refresh token은 폐기
+    const timeLeft = decoded.exp - Math.floor(Date.now() / 1000);
+    if (timeLeft > 0) {
+      await this.redisService.addToBlacklist(refreshToken, timeLeft);
+    }
+
+    return this.generateTokens(user);
+  }
+
+  /**
+   * 개발/QA 전용 로그인. ENABLE_DEV_LOGIN=true 일 때만 동작한다.
+   * 소셜 로그인 키 없이 시뮬레이터/로컬에서 전체 플로우를 확인하기 위함.
+   */
+  async devLogin(body: { email: string; nickname?: string }) {
+    if (process.env.ENABLE_DEV_LOGIN !== 'true') {
+      throw new NotFoundException();
+    }
+    if (!body?.email) {
+      throw new BadRequestException('email is required');
+    }
+    const user = await this.prisma.user.upsert({
+      where: { email: body.email },
+      update: { lastLogin: new Date() },
+      create: {
+        email: body.email,
+        nickname: body.nickname || this.generateRandomNickname(),
+        role: 'client',
+        bio: '',
+        provider: 'dev',
+        providerId: `dev_${body.email}`,
+      },
+    });
     return this.generateTokens(user);
   }
 
   async logout(body: { refreshToken: string }) {
     const { refreshToken } = body;
-    console.log(refreshToken);
     try {
       const decoded = this.jwtService.verify(refreshToken);
 
@@ -291,10 +341,6 @@ export class AuthService {
         // Redis 블랙리스트에 추가
         await this.redisService.addToBlacklist(refreshToken, timeLeft);
       }
-      // 블랙리스트 잘 들어갔는지 체크..
-      const exists = await this.redisService.isBlacklisted(refreshToken);
-      console.log(`Token ${refreshToken} is blacklisted: ${exists}`);
-
       return { message: 'Logged out successfully' };
     } catch (error) {
       throw new UnauthorizedException('Invalid refresh token');
