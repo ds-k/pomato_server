@@ -1,6 +1,9 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../src/generated/prisma/client';
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+});
 
 const days = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);

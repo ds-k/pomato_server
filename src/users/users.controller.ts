@@ -8,7 +8,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { JwtAuthGuard, AuthUser } from '../common/jwt-auth.guard';
+import { JwtAuthGuard } from '../common/jwt-auth.guard';
+import type { AuthUser } from '../common/jwt-auth.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { UpdateMeDto } from './dto/update-me.dto';
 

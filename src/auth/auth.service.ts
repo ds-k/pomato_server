@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OAuth2Client } from 'google-auth-library';
 import * as jwt from 'jsonwebtoken';
 import jwksClient = require('jwks-rsa');
-import { User } from '@prisma/client';
+import { User } from '../generated/prisma/client';
 import { RedisService } from '../redis/redis.service';
 
 @Injectable()
@@ -293,7 +293,10 @@ export class AuthService {
     }
 
     // Refresh Token Rotation: 사용한 refresh token은 폐기
-    const timeLeft = decoded.exp - Math.floor(Date.now() / 1000);
+    // (exp 가 없는 토큰도 재사용되지 않도록 기본 7일 보관)
+    const timeLeft = decoded.exp
+      ? decoded.exp - Math.floor(Date.now() / 1000)
+      : 7 * 24 * 60 * 60;
     if (timeLeft > 0) {
       await this.redisService.addToBlacklist(refreshToken, timeLeft);
     }
@@ -342,7 +345,7 @@ export class AuthService {
         await this.redisService.addToBlacklist(refreshToken, timeLeft);
       }
       return { message: 'Logged out successfully' };
-    } catch (error) {
+    } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
   }

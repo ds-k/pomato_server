@@ -58,3 +58,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 #cursor
 /.cursor
+
+# Prisma Client (prisma generate 로 생성)
+/src/generated
+*.tsbuildinfo

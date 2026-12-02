@@ -9,7 +9,9 @@ export class AuthController {
   // --- web ---
   @Get('google')
   @UseGuards(AuthGuard('google'))
-  async googleAuth(@Req() req) {}
+  googleAuth() {
+    // passport 가 Google 로 리다이렉트한다
+  }
 
   @Get('google/callback')
   @UseGuards(AuthGuard('google'))

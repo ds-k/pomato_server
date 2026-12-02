@@ -12,11 +12,8 @@ import {
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
 import { ProposalsService } from './proposals.service';
-import {
-  AuthUser,
-  JwtAuthGuard,
-  OptionalJwtAuthGuard,
-} from '../common/jwt-auth.guard';
+import { JwtAuthGuard, OptionalJwtAuthGuard } from '../common/jwt-auth.guard';
+import type { AuthUser } from '../common/jwt-auth.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import {
   CreateProjectDto,

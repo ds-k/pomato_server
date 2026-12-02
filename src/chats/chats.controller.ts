@@ -9,7 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ChatsService } from './chats.service';
-import { AuthUser, JwtAuthGuard } from '../common/jwt-auth.guard';
+import { JwtAuthGuard } from '../common/jwt-auth.guard';
+import type { AuthUser } from '../common/jwt-auth.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import {
   CreateRoomDto,
